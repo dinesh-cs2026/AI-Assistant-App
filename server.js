@@ -9,10 +9,11 @@ const path = require("path");
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // ================= MIDDLEWARE =================
 app.use(express.json({ limit: "12mb" }));
+app.use(express.urlencoded({ extended: true }));
 app.use(express.static(__dirname));
 
 // ================= API CONFIG =================
@@ -20,7 +21,7 @@ const apiKey = process.env.GEMINI_API_KEY;
 const JWT_SECRET = process.env.JWT_SECRET;
 
 if (!apiKey || !JWT_SECRET) {
-    console.error("❌ .env file configuration missing!");
+    console.error("❌ Environment configuration missing!");
     process.exit(1);
 }
 
@@ -74,6 +75,14 @@ function authenticateToken(req, res, next) {
     });
 }
 
+// ================= HEALTH CHECK =================
+app.get("/health", (req, res) => {
+    res.status(200).json({
+        status: "OK",
+        message: "AI Chatbot server is running"
+    });
+});
+
 // ================= SIGN UP =================
 app.post("/signup", async (req, res) => {
     try {
@@ -114,7 +123,8 @@ app.post("/signup", async (req, res) => {
                         });
                     }
 
-                    console.error(err);
+                    console.error("Signup database error:", err);
+
                     return res.status(500).json({
                         error: "Signup failed"
                     });
@@ -142,6 +152,7 @@ app.post("/signup", async (req, res) => {
 
     } catch (error) {
         console.error("Signup error:", error);
+
         res.status(500).json({
             error: "Server error during signup"
         });
@@ -165,7 +176,8 @@ app.post("/login", (req, res) => {
         [cleanEmail],
         async (err, user) => {
             if (err) {
-                console.error(err);
+                console.error("Login database error:", err);
+
                 return res.status(500).json({
                     error: "Database error"
                 });
@@ -206,7 +218,8 @@ app.post("/login", (req, res) => {
                 });
 
             } catch (error) {
-                console.error(error);
+                console.error("Login error:", error);
+
                 res.status(500).json({
                     error: "Login failed"
                 });
@@ -253,6 +266,8 @@ app.put("/profile", authenticateToken, (req, res) => {
         [name.trim(), req.user.id],
         function (err) {
             if (err) {
+                console.error("Profile update error:", err);
+
                 return res.status(500).json({
                     error: "Profile update failed"
                 });
@@ -280,10 +295,11 @@ async function generateWithRetry(contents) {
                 model: MODEL,
                 contents: contents
             });
+
         } catch (error) {
             lastError = error;
 
-            const status = error.status || error.code;
+            const status = Number(error.status || error.code);
 
             if (
                 status !== 429 &&
@@ -330,7 +346,8 @@ ${message}
         const result = await generateWithRetry(prompt);
 
         res.json({
-            reply: result.text || "Sorry, I couldn't generate a response."
+            reply: result.text ||
+                "Sorry, I couldn't generate a response."
         });
 
     } catch (error) {
@@ -408,6 +425,6 @@ app.get("/", (req, res) => {
 app.listen(PORT, "0.0.0.0", () => {
     console.log("--------------------------------");
     console.log("🚀 AI Chatbot Server Started");
-    console.log(`🌐 http://localhost:${PORT}`);
+    console.log(`🌐 Server running on port ${PORT}`);
     console.log("--------------------------------");
 });
