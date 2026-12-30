@@ -1,24 +1,22 @@
 "use strict";
 
 // =====================================================
-// AI SMART ASSISTANT - PART 1
-// LANGUAGE + API + AUTH + LEARNING + CHAT
+// AI SMART ASSISTANT - COMPLETE SCRIPT
+// PART 1: API + AUTH + CHAT + VOICE BUTTONS
 // =====================================================
 
 const API_BASE = window.location.origin;
 
 let currentUser = null;
 let authToken = localStorage.getItem("authToken") || null;
-
 let selectedImage = null;
 let currentChatId = null;
 let chatHistory = [];
-
 let recognition = null;
 let isListening = false;
 
 // =====================================================
-// LANGUAGE SETTINGS
+// LANGUAGE
 // =====================================================
 
 const supportedLanguages = {
@@ -55,7 +53,7 @@ function changeSettingsLanguage() {
 }
 
 // =====================================================
-// API REQUEST HELPER
+// API REQUEST
 // =====================================================
 
 async function apiRequest(endpoint, options = {}) {
@@ -137,7 +135,8 @@ async function signupUser(event) {
     const button = document.getElementById("signupBtn");
 
     if (!name || !email || password.length < 6) {
-        message.textContent = "Enter valid details. Password must be at least 6 characters.";
+        message.textContent =
+            "Enter valid details. Password must be at least 6 characters.";
         return;
     }
 
@@ -148,17 +147,12 @@ async function signupUser(event) {
 
         const data = await apiRequest("/signup", {
             method: "POST",
-            body: JSON.stringify({
-                name,
-                email,
-                password
-            })
+            body: JSON.stringify({ name, email, password })
         });
 
         saveLogin(data);
 
         message.textContent = "Account created successfully!";
-
         document.getElementById("signupForm").reset();
 
         openLearningPage();
@@ -196,16 +190,12 @@ async function loginUser(event) {
 
         const data = await apiRequest("/login", {
             method: "POST",
-            body: JSON.stringify({
-                email,
-                password
-            })
+            body: JSON.stringify({ email, password })
         });
 
         saveLogin(data);
 
         message.textContent = "Login successful!";
-
         openLearningPage();
 
     } catch (error) {
@@ -239,7 +229,7 @@ function logoutUser() {
 }
 
 // =====================================================
-// LEARNING SETUP
+// LEARNING PAGE
 // =====================================================
 
 function openLearningPage() {
@@ -379,13 +369,11 @@ function renderChatHistory() {
         item.className = "history-item";
 
         const title = document.createElement("button");
-
         title.type = "button";
         title.textContent = chat.title || "New Chat";
         title.onclick = () => openChat(chat.id);
 
         const deleteButton = document.createElement("button");
-
         deleteButton.type = "button";
         deleteButton.textContent = "🗑️";
         deleteButton.title = "Delete Chat";
@@ -466,6 +454,10 @@ function deleteChat(id) {
     }
 }
 
+// =====================================================
+// CHAT MESSAGE + PLAY + STOP BUTTONS
+// =====================================================
+
 function addMessageToScreen(text, sender, save = true) {
 
     document.getElementById("welcome").hidden = true;
@@ -492,10 +484,24 @@ function addMessageToScreen(text, sender, save = true) {
 
         speakButton.type = "button";
         speakButton.textContent = "🔊";
-        speakButton.title = "Read response aloud";
-        speakButton.onclick = () => speakMessage(text);
+        speakButton.title = "Play voice";
+
+        speakButton.onclick = () => {
+            speakMessage(text);
+        };
+
+        const stopButton = document.createElement("button");
+
+        stopButton.type = "button";
+        stopButton.textContent = "⏹";
+        stopButton.title = "Stop voice";
+
+        stopButton.onclick = () => {
+            stopSpeaking();
+        };
 
         messageDiv.appendChild(speakButton);
+        messageDiv.appendChild(stopButton);
     }
 
     container.appendChild(messageDiv);
@@ -539,7 +545,6 @@ async function sendMessage() {
     }
 
     const button = document.getElementById("sendBtn");
-
     const language = getSelectedLanguage();
 
     button.disabled = true;
@@ -612,12 +617,11 @@ function askQuestion(question) {
 }
 
 // =====================================================
-// PART 1 END
-// PART 2 WILL CONTINUE IN THE SAME FILE
+// PART 1 END - PART 2 GOES BELOW
 // =====================================================
 // =====================================================
-// PART 2 - VOICE + IMAGE + PROFILE + SETTINGS
-// THEME + PDF + INITIALIZATION
+// AI SMART ASSISTANT - COMPLETE SCRIPT
+// PART 2: VOICE + IMAGE + PROFILE + SETTINGS
 // =====================================================
 
 // =====================================================
@@ -656,12 +660,13 @@ function startVoiceInput() {
 
         const input = document.getElementById("userInput");
 
-        input.value = transcript;
+        if (input) {
+            input.value = transcript;
+        }
     };
 
     recognition.onerror = event => {
         console.error("Voice error:", event.error);
-        alert("Voice input error: " + event.error);
     };
 
     recognition.onend = () => {
@@ -672,7 +677,7 @@ function startVoiceInput() {
 }
 
 // =====================================================
-// VOICE OUTPUT
+// VOICE OUTPUT - PLAY
 // =====================================================
 
 function speakMessage(message) {
@@ -683,22 +688,26 @@ function speakMessage(message) {
 
     const language = getLanguageCode(getSelectedLanguage());
 
-    // Android native Text To Speech
-    if (window.AndroidTTS &&
-        typeof window.AndroidTTS.speak === "function") {
+    // Android Text To Speech
+    if (
+        window.AndroidTTS &&
+        typeof window.AndroidTTS.speak === "function"
+    ) {
 
         try {
             window.AndroidTTS.speak(String(message), language);
             return;
         } catch (error) {
-            console.error("Android TTS error:", error);
+            console.error("Android voice error:", error);
         }
     }
 
-    // Browser Text To Speech
+    // Chrome Browser Text To Speech
     if ("speechSynthesis" in window) {
 
-        const speech = new SpeechSynthesisUtterance(message);
+        const speech = new SpeechSynthesisUtterance(
+            String(message)
+        );
 
         speech.lang = language;
         speech.rate = 1;
@@ -707,24 +716,34 @@ function speakMessage(message) {
         window.speechSynthesis.speak(speech);
 
     } else {
-        alert("Voice output is not supported on this device.");
+
+        alert("Voice output is not supported.");
     }
 }
 
+// =====================================================
+// VOICE OUTPUT - STOP
+// =====================================================
+
 function stopSpeaking() {
 
-    if (window.AndroidTTS &&
-        typeof window.AndroidTTS.stop === "function") {
+    // Stop Chrome voice
+    if ("speechSynthesis" in window) {
+
+        window.speechSynthesis.cancel();
+    }
+
+    // Stop Android voice
+    if (
+        window.AndroidTTS &&
+        typeof window.AndroidTTS.stop === "function"
+    ) {
 
         try {
             window.AndroidTTS.stop();
         } catch (error) {
-            console.error(error);
+            console.error("Android stop error:", error);
         }
-    }
-
-    if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
     }
 }
 
@@ -758,8 +777,8 @@ function previewImage(event) {
         const preview = document.getElementById("imagePreview");
         const box = document.getElementById("imagePreviewBox");
 
-        preview.src = selectedImage;
-        box.hidden = false;
+        if (preview) preview.src = selectedImage;
+        if (box) box.hidden = false;
     };
 
     reader.readAsDataURL(file);
@@ -789,7 +808,12 @@ async function loadProfile() {
     const nameElement = document.getElementById("profileName");
 
     if (nameElement) {
-        nameElement.textContent = currentUser.name || "User";
+
+        if ("value" in nameElement) {
+            nameElement.value = currentUser.name || "User";
+        } else {
+            nameElement.textContent = currentUser.name || "User";
+        }
     }
 }
 
@@ -803,7 +827,9 @@ async function updateProfile() {
     const name = nameElement.value.trim();
 
     if (!name) {
-        message.textContent = "Please enter your name.";
+        if (message) {
+            message.textContent = "Please enter your name.";
+        }
         return;
     }
 
@@ -824,11 +850,15 @@ async function updateProfile() {
             JSON.stringify(currentUser)
         );
 
-        message.textContent = "Profile updated successfully.";
+        if (message) {
+            message.textContent = "Profile updated successfully.";
+        }
 
     } catch (error) {
 
-        message.textContent = error.message;
+        if (message) {
+            message.textContent = error.message;
+        }
     }
 }
 
@@ -846,9 +876,12 @@ function hideAllPanels() {
     ];
 
     ids.forEach(id => {
+
         const element = document.getElementById(id);
 
-        if (element) element.hidden = true;
+        if (element) {
+            element.hidden = true;
+        }
     });
 }
 
@@ -1008,7 +1041,7 @@ function escapeHTML(value) {
 }
 
 // =====================================================
-// SHOW AUTH PAGE
+// SHOW LOGIN PAGE
 // =====================================================
 
 function showAuthPage() {
@@ -1021,7 +1054,7 @@ function showAuthPage() {
 }
 
 // =====================================================
-// RESTORE SESSION
+// RESTORE LOGIN SESSION
 // =====================================================
 
 function restoreSession() {
@@ -1104,7 +1137,10 @@ function initializeApp() {
     restoreSession();
 }
 
-document.addEventListener("DOMContentLoaded", initializeApp);
+document.addEventListener(
+    "DOMContentLoaded",
+    initializeApp
+);
 
 // =====================================================
 // END OF AI SMART ASSISTANT SCRIPT
