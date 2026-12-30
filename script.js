@@ -1,7 +1,8 @@
 "use strict";
 
 // =====================================================
-// AI SMART ASSISTANT - COMPLETE SCRIPT.JS
+// AI SMART ASSISTANT - PART 1
+// LANGUAGE + API + AUTH + LEARNING + CHAT
 // =====================================================
 
 const API_BASE = window.location.origin;
@@ -15,8 +16,6 @@ let chatHistory = [];
 
 let recognition = null;
 let isListening = false;
-
-let ttsReady = false;
 
 // =====================================================
 // LANGUAGE SETTINGS
@@ -36,23 +35,23 @@ function getLanguageCode(language) {
 }
 
 function saveLanguage() {
-    const language = document.getElementById("languageSelect").value;
+    const select = document.getElementById("languageSelect");
+    if (!select) return;
 
-    localStorage.setItem("language", language);
+    localStorage.setItem("language", select.value);
 
-    const settingsLanguage = document.getElementById("settingsLanguage");
-
-    if (settingsLanguage) {
-        settingsLanguage.value = language;
-    }
+    const settings = document.getElementById("settingsLanguage");
+    if (settings) settings.value = select.value;
 }
 
 function changeSettingsLanguage() {
-    const language = document.getElementById("settingsLanguage").value;
+    const select = document.getElementById("settingsLanguage");
+    if (!select) return;
 
-    localStorage.setItem("language", language);
+    localStorage.setItem("language", select.value);
 
-    document.getElementById("languageSelect").value = language;
+    const mainSelect = document.getElementById("languageSelect");
+    if (mainSelect) mainSelect.value = select.value;
 }
 
 // =====================================================
@@ -70,33 +69,26 @@ async function apiRequest(endpoint, options = {}) {
         headers.Authorization = `Bearer ${authToken}`;
     }
 
+    const response = await fetch(`${API_BASE}${endpoint}`, {
+        ...options,
+        headers
+    });
+
+    let data = {};
+
     try {
-
-        const response = await fetch(`${API_BASE}${endpoint}`, {
-            ...options,
-            headers
-        });
-
-        let data = {};
-
-        try {
-            data = await response.json();
-        } catch {
-            data = {};
-        }
-
-        if (!response.ok) {
-            throw new Error(data.message || data.error || "Request failed");
-        }
-
-        return data;
-
-    } catch (error) {
-
-        console.error("API Error:", error);
-
-        throw error;
+        data = await response.json();
+    } catch {
+        data = {};
     }
+
+    if (!response.ok) {
+        throw new Error(
+            data.message || data.error || "Request failed"
+        );
+    }
+
+    return data;
 }
 
 // =====================================================
@@ -108,16 +100,34 @@ function showAuthForm(type) {
     const loginForm = document.getElementById("loginForm");
     const signupForm = document.getElementById("signupForm");
 
+    if (!loginForm || !signupForm) return;
+
     loginForm.hidden = type !== "login";
     signupForm.hidden = type !== "signup";
 
-    document.getElementById("loginTab").classList.toggle("active", type === "login");
-    document.getElementById("signupTab").classList.toggle("active", type === "signup");
+    document.getElementById("loginTab")
+        ?.classList.toggle("active", type === "login");
+
+    document.getElementById("signupTab")
+        ?.classList.toggle("active", type === "signup");
+}
+
+function saveLogin(data) {
+
+    if (!data.token || !data.user) {
+        throw new Error("Invalid server response.");
+    }
+
+    authToken = data.token;
+    currentUser = data.user;
+
+    localStorage.setItem("authToken", authToken);
+    localStorage.setItem("authUser", JSON.stringify(currentUser));
 }
 
 async function signupUser(event) {
 
-    event.preventDefault();
+    event?.preventDefault();
 
     const name = document.getElementById("signupName").value.trim();
     const email = document.getElementById("signupEmail").value.trim();
@@ -127,7 +137,7 @@ async function signupUser(event) {
     const button = document.getElementById("signupBtn");
 
     if (!name || !email || password.length < 6) {
-        message.textContent = "Please enter valid details.";
+        message.textContent = "Enter valid details. Password must be at least 6 characters.";
         return;
     }
 
@@ -145,15 +155,7 @@ async function signupUser(event) {
             })
         });
 
-        if (!data.token || !data.user) {
-            throw new Error("Invalid server response.");
-        }
-
-        authToken = data.token;
-        currentUser = data.user;
-
-        localStorage.setItem("authToken", authToken);
-        localStorage.setItem("authUser", JSON.stringify(currentUser));
+        saveLogin(data);
 
         message.textContent = "Account created successfully!";
 
@@ -174,13 +176,18 @@ async function signupUser(event) {
 
 async function loginUser(event) {
 
-    event.preventDefault();
+    event?.preventDefault();
 
     const email = document.getElementById("loginEmail").value.trim();
     const password = document.getElementById("loginPassword").value;
 
     const message = document.getElementById("loginMessage");
     const button = document.getElementById("loginBtn");
+
+    if (!email || !password) {
+        message.textContent = "Please enter email and password.";
+        return;
+    }
 
     button.disabled = true;
     button.textContent = "Logging in...";
@@ -195,15 +202,7 @@ async function loginUser(event) {
             })
         });
 
-        if (!data.token || !data.user) {
-            throw new Error("Invalid login response.");
-        }
-
-        authToken = data.token;
-        currentUser = data.user;
-
-        localStorage.setItem("authToken", authToken);
-        localStorage.setItem("authUser", JSON.stringify(currentUser));
+        saveLogin(data);
 
         message.textContent = "Login successful!";
 
@@ -222,24 +221,21 @@ async function loginUser(event) {
 
 function logoutUser() {
 
-    if (confirm("Are you sure you want to logout?")) {
+    if (!confirm("Are you sure you want to logout?")) return;
 
-        stopSpeaking();
+    stopSpeaking();
 
-        authToken = null;
-        currentUser = null;
+    authToken = null;
+    currentUser = null;
 
-        localStorage.removeItem("authToken");
-        localStorage.removeItem("authUser");
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("authUser");
 
-        document.getElementById("mainApp").hidden = true;
-        document.getElementById("learningPage").hidden = true;
-        document.getElementById("authPage").hidden = false;
+    document.getElementById("mainApp").hidden = true;
+    document.getElementById("learningPage").hidden = true;
+    document.getElementById("authPage").hidden = false;
 
-        document.getElementById("loginForm").reset();
-
-        showAuthForm("login");
-    }
+    showAuthForm("login");
 }
 
 // =====================================================
@@ -251,6 +247,8 @@ function openLearningPage() {
     document.getElementById("authPage").hidden = true;
     document.getElementById("learningPage").hidden = false;
     document.getElementById("mainApp").hidden = true;
+
+    if (!currentUser) return;
 
     const category = localStorage.getItem(
         `learning_${currentUser.id}_category`
@@ -274,6 +272,11 @@ function saveLearningSelection() {
 
     if (!category || !subject) {
         message.textContent = "Please select category and subject.";
+        return;
+    }
+
+    if (!currentUser) {
+        message.textContent = "Please login again.";
         return;
     }
 
@@ -302,8 +305,11 @@ function openMainApp() {
 
     const language = getSelectedLanguage();
 
-    document.getElementById("languageSelect").value = language;
-    document.getElementById("settingsLanguage").value = language;
+    const languageSelect = document.getElementById("languageSelect");
+    const settingsLanguage = document.getElementById("settingsLanguage");
+
+    if (languageSelect) languageSelect.value = language;
+    if (settingsLanguage) settingsLanguage.value = language;
 
     loadTheme();
     loadChatHistory();
@@ -319,16 +325,14 @@ function showWelcome() {
 }
 
 // =====================================================
-// CHAT MANAGEMENT
+// CHAT HISTORY
 // =====================================================
 
 function getChatStorageKey() {
 
-    if (!currentUser) {
-        return "aiChats";
-    }
-
-    return `aiChats_${currentUser.id}`;
+    return currentUser
+        ? `aiChats_${currentUser.id}`
+        : "aiChats";
 }
 
 function loadChatHistory() {
@@ -365,19 +369,19 @@ function renderChatHistory() {
 
     const container = document.getElementById("chatHistory");
 
+    if (!container) return;
+
     container.innerHTML = "";
 
     chatHistory.forEach(chat => {
 
         const item = document.createElement("div");
-
         item.className = "history-item";
 
         const title = document.createElement("button");
 
         title.type = "button";
         title.textContent = chat.title || "New Chat";
-
         title.onclick = () => openChat(chat.id);
 
         const deleteButton = document.createElement("button");
@@ -385,7 +389,6 @@ function renderChatHistory() {
         deleteButton.type = "button";
         deleteButton.textContent = "🗑️";
         deleteButton.title = "Delete Chat";
-
         deleteButton.onclick = () => deleteChat(chat.id);
 
         item.appendChild(title);
@@ -399,14 +402,12 @@ function createNewChat() {
 
     currentChatId = Date.now().toString();
 
-    const newChat = {
+    chatHistory.unshift({
         id: currentChatId,
         title: "New Chat",
         messages: [],
         date: new Date().toISOString()
-    };
-
-    chatHistory.unshift(newChat);
+    });
 
     saveChatHistory();
 
@@ -447,12 +448,7 @@ function openChat(id) {
     container.innerHTML = "";
 
     chat.messages.forEach(message => {
-
-        addMessageToScreen(
-            message.text,
-            message.sender,
-            false
-        );
+        addMessageToScreen(message.text, message.sender, false);
     });
 }
 
@@ -496,9 +492,7 @@ function addMessageToScreen(text, sender, save = true) {
 
         speakButton.type = "button";
         speakButton.textContent = "🔊";
-
         speakButton.title = "Read response aloud";
-
         speakButton.onclick = () => speakMessage(text);
 
         messageDiv.appendChild(speakButton);
@@ -519,7 +513,7 @@ function addMessageToScreen(text, sender, save = true) {
         });
 
         if (chat.title === "New Chat" && sender === "user") {
-            chat.title = text.substring(0, 35);
+            chat.title = text.substring(0, 35) || "Image Chat";
         }
 
         saveChatHistory();
@@ -540,7 +534,7 @@ async function sendMessage() {
 
     if (!authToken) {
         alert("Please login again.");
-        logoutUser();
+        showAuthPage();
         return;
     }
 
@@ -553,7 +547,10 @@ async function sendMessage() {
 
     input.value = "";
 
-    addMessageToScreen(message || "Please analyse this image.", "user");
+    addMessageToScreen(
+        message || "Please analyse this image.",
+        "user"
+    );
 
     const imageData = selectedImage;
 
@@ -615,68 +612,13 @@ function askQuestion(question) {
 }
 
 // =====================================================
-// IMAGE UPLOAD
+// PART 1 END
+// PART 2 WILL CONTINUE IN THE SAME FILE
 // =====================================================
-
-function previewImage(event) {
-
-    const file = event.target.files[0];
-
-    if (!file) return;
-
-    const allowedTypes = [
-        "image/jpeg",
-        "image/png",
-        "image/webp"
-    ];
-
-    if (!allowedTypes.includes(file.type)) {
-
-        alert("Please select JPG, PNG or WEBP image.");
-
-        event.target.value = "";
-
-        return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-
-        alert("Image size must be below 5 MB.");
-
-        event.target.value = "";
-
-        return;
-    }
-
-    const reader = new FileReader();
-
-    reader.onload = function (e) {
-
-        selectedImage = e.target.result;
-
-        document.getElementById("imagePreview").src = selectedImage;
-
-        document.getElementById("imagePreviewBox").hidden = false;
-    };
-
-    reader.onerror = function () {
-
-        alert("Unable to read image.");
-    };
-
-    reader.readAsDataURL(file);
-}
-
-function removeImage() {
-
-    selectedImage = null;
-
-    document.getElementById("imageInput").value = "";
-
-    document.getElementById("imagePreview").src = "";
-
-    document.getElementById("imagePreviewBox").hidden = true;
-}
+// =====================================================
+// PART 2 - VOICE + IMAGE + PROFILE + SETTINGS
+// THEME + PDF + INITIALIZATION
+// =====================================================
 
 // =====================================================
 // VOICE INPUT
@@ -689,119 +631,90 @@ function startVoiceInput() {
         window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-
-        alert("Voice input is not supported on this device.");
-
+        alert("Voice input is not supported in this browser.");
         return;
     }
 
-    if (isListening && recognition) {
-
-        recognition.stop();
-
+    if (isListening) {
+        recognition?.stop();
         return;
     }
 
     recognition = new SpeechRecognition();
 
     recognition.lang = getLanguageCode(getSelectedLanguage());
-
     recognition.continuous = false;
     recognition.interimResults = false;
 
-    recognition.onstart = function () {
-
+    recognition.onstart = () => {
         isListening = true;
-
-        document.getElementById("userInput").placeholder =
-            "Listening...";
     };
 
-    recognition.onresult = function (event) {
+    recognition.onresult = event => {
 
         const transcript = event.results[0][0].transcript;
 
-        document.getElementById("userInput").value = transcript;
+        const input = document.getElementById("userInput");
+
+        input.value = transcript;
     };
 
-    recognition.onerror = function (event) {
-
-        console.error("Voice input error:", event.error);
+    recognition.onerror = event => {
+        console.error("Voice error:", event.error);
+        alert("Voice input error: " + event.error);
     };
 
-    recognition.onend = function () {
-
+    recognition.onend = () => {
         isListening = false;
-
-        document.getElementById("userInput").placeholder =
-            "Type your message...";
     };
 
-    try {
-
-        recognition.start();
-
-    } catch (error) {
-
-        console.error(error);
-    }
+    recognition.start();
 }
 
 // =====================================================
-// VOICE OUTPUT - ANDROID TTS + BROWSER
+// VOICE OUTPUT
 // =====================================================
 
-function speakMessage(text) {
+function speakMessage(message) {
 
-    if (!text) return;
+    if (!message) return;
 
-    const language = getSelectedLanguage();
+    stopSpeaking();
 
-    const languageCode = getLanguageCode(language);
+    const language = getLanguageCode(getSelectedLanguage());
 
-    // Android native TextToSpeech
-
-    if (window.AndroidTTS) {
+    // Android native Text To Speech
+    if (window.AndroidTTS &&
+        typeof window.AndroidTTS.speak === "function") {
 
         try {
-
-            window.AndroidTTS.speak(
-                String(text),
-                languageCode
-            );
-
+            window.AndroidTTS.speak(String(message), language);
             return;
-
         } catch (error) {
-
-            console.error("Android TTS Error:", error);
+            console.error("Android TTS error:", error);
         }
     }
 
-    // Browser TextToSpeech fallback
-
+    // Browser Text To Speech
     if ("speechSynthesis" in window) {
 
-        window.speechSynthesis.cancel();
+        const speech = new SpeechSynthesisUtterance(message);
 
-        const speech = new SpeechSynthesisUtterance(String(text));
-
-        speech.lang = languageCode;
-
+        speech.lang = language;
         speech.rate = 1;
         speech.pitch = 1;
 
         window.speechSynthesis.speak(speech);
 
     } else {
-
-        alert("Voice output not supported.");
+        alert("Voice output is not supported on this device.");
     }
 }
 
 function stopSpeaking() {
 
-    if (window.AndroidTTS) {
+    if (window.AndroidTTS &&
+        typeof window.AndroidTTS.stop === "function") {
 
         try {
             window.AndroidTTS.stop();
@@ -816,28 +729,81 @@ function stopSpeaking() {
 }
 
 // =====================================================
+// IMAGE UPLOAD
+// =====================================================
+
+function previewImage(event) {
+
+    const file = event.target.files[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+        alert("Please select an image file.");
+        return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+        alert("Image size must be below 5 MB.");
+        event.target.value = "";
+        return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+
+        selectedImage = reader.result;
+
+        const preview = document.getElementById("imagePreview");
+        const box = document.getElementById("imagePreviewBox");
+
+        preview.src = selectedImage;
+        box.hidden = false;
+    };
+
+    reader.readAsDataURL(file);
+}
+
+function removeImage() {
+
+    selectedImage = null;
+
+    const preview = document.getElementById("imagePreview");
+    const box = document.getElementById("imagePreviewBox");
+    const input = document.getElementById("imageInput");
+
+    if (preview) preview.src = "";
+    if (box) box.hidden = true;
+    if (input) input.value = "";
+}
+
+// =====================================================
 // PROFILE
 // =====================================================
 
-function loadProfile() {
+async function loadProfile() {
 
-    const name = currentUser?.name ||
-        localStorage.getItem("profileName") ||
-        "";
+    if (!currentUser) return;
 
-    document.getElementById("profileName").value = name;
+    const nameElement = document.getElementById("profileName");
+
+    if (nameElement) {
+        nameElement.textContent = currentUser.name || "User";
+    }
 }
 
-async function saveProfile() {
+async function updateProfile() {
 
-    const name = document.getElementById("profileName").value.trim();
-
+    const nameElement = document.getElementById("profileName");
     const message = document.getElementById("profileMessage");
 
+    if (!nameElement || !currentUser) return;
+
+    const name = nameElement.value.trim();
+
     if (!name) {
-
         message.textContent = "Please enter your name.";
-
         return;
     }
 
@@ -848,20 +814,17 @@ async function saveProfile() {
             body: JSON.stringify({ name })
         });
 
-        if (data.user) {
-            currentUser = data.user;
-        } else {
-            currentUser.name = name;
-        }
+        currentUser = data.user || {
+            ...currentUser,
+            name
+        };
 
         localStorage.setItem(
             "authUser",
             JSON.stringify(currentUser)
         );
 
-        localStorage.setItem("profileName", name);
-
-        message.textContent = "Profile updated successfully!";
+        message.textContent = "Profile updated successfully.";
 
     } catch (error) {
 
@@ -873,35 +836,276 @@ async function saveProfile() {
 // SETTINGS NAVIGATION
 // =====================================================
 
-function showSettings(page) {
+function hideAllPanels() {
 
-    document.getElementById("welcome").hidden = true;
-    document.getElementById("chatBox").hidden = true;
+    const ids = [
+        "settingsPanel",
+        "profilePage",
+        "settingsPage",
+        "aboutPage"
+    ];
 
-    document.getElementById("settingsPanel").hidden = false;
+    ids.forEach(id => {
+        const element = document.getElementById(id);
 
-    document.getElementById("profilePage").hidden = page !== "profile";
-    document.getElementById("settingsPage").hidden = page !== "settings";
-    document.getElementById("aboutPage").hidden = page !== "about";
-
-    if (page === "profile") {
-        loadProfile();
-    }
+        if (element) element.hidden = true;
+    });
 }
 
-function backToChat() {
+function showSettings() {
 
-    document.getElementById("settingsPanel").hidden = true;
+    hideAllPanels();
 
-    if (currentChatId) {
-        openChat(currentChatId);
-    } else {
-        showWelcome();
+    const panel = document.getElementById("settingsPanel");
+
+    if (panel) panel.hidden = false;
+}
+
+function showProfile() {
+
+    hideAllPanels();
+
+    const page = document.getElementById("profilePage");
+
+    if (page) page.hidden = false;
+
+    loadProfile();
+}
+
+function showSettingsPage() {
+
+    hideAllPanels();
+
+    const page = document.getElementById("settingsPage");
+
+    if (page) page.hidden = false;
+}
+
+function showAbout() {
+
+    hideAllPanels();
+
+    const page = document.getElementById("aboutPage");
+
+    if (page) page.hidden = false;
+}
+
+function closeSettings() {
+    hideAllPanels();
+}
+
+// =====================================================
+// THEME
+// =====================================================
+
+function toggleTheme() {
+
+    const currentTheme =
+        document.documentElement.getAttribute("data-theme");
+
+    const newTheme = currentTheme === "dark"
+        ? "light"
+        : "dark";
+
+    document.documentElement.setAttribute(
+        "data-theme",
+        newTheme
+    );
+
+    localStorage.setItem("theme", newTheme);
+}
+
+function loadTheme() {
+
+    const theme = localStorage.getItem("theme") || "light";
+
+    document.documentElement.setAttribute(
+        "data-theme",
+        theme
+    );
+}
+
+// =====================================================
+// PDF EXPORT
+// =====================================================
+
+function exportChatAsPDF() {
+
+    const chat = getCurrentChat();
+
+    if (!chat || !chat.messages.length) {
+        alert("No chat messages to export.");
+        return;
+    }
+
+    const printWindow = window.open("", "_blank");
+
+    if (!printWindow) {
+        alert("Please allow pop-ups to export PDF.");
+        return;
+    }
+
+    const messages = chat.messages.map(message => {
+
+        const sender = message.sender === "user"
+            ? "You"
+            : "AI Assistant";
+
+        return `
+            <div style="margin-bottom:18px;">
+                <strong>${escapeHTML(sender)}</strong>
+                <p>${escapeHTML(message.text)}</p>
+            </div>
+        `;
+
+    }).join("");
+
+    printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>AI Assistant Chat</title>
+            <style>
+                body {
+                    font-family: Arial, sans-serif;
+                    padding: 30px;
+                    line-height: 1.6;
+                }
+                h1 {
+                    color: #333;
+                }
+                p {
+                    white-space: pre-wrap;
+                }
+            </style>
+        </head>
+        <body>
+            <h1>AI Smart Assistant</h1>
+            ${messages}
+        </body>
+        </html>
+    `);
+
+    printWindow.document.close();
+
+    printWindow.onload = () => {
+        printWindow.print();
+    };
+}
+
+// =====================================================
+// HTML ESCAPE
+// =====================================================
+
+function escapeHTML(value) {
+
+    return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+// =====================================================
+// SHOW AUTH PAGE
+// =====================================================
+
+function showAuthPage() {
+
+    document.getElementById("mainApp").hidden = true;
+    document.getElementById("learningPage").hidden = true;
+    document.getElementById("authPage").hidden = false;
+
+    showAuthForm("login");
+}
+
+// =====================================================
+// RESTORE SESSION
+// =====================================================
+
+function restoreSession() {
+
+    const savedToken = localStorage.getItem("authToken");
+    const savedUser = localStorage.getItem("authUser");
+
+    if (!savedToken || !savedUser) {
+        showAuthPage();
+        return;
+    }
+
+    try {
+
+        authToken = savedToken;
+        currentUser = JSON.parse(savedUser);
+
+        if (!currentUser) {
+            throw new Error("Invalid saved user");
+        }
+
+        openLearningPage();
+
+    } catch (error) {
+
+        console.error("Session restore error:", error);
+
+        authToken = null;
+        currentUser = null;
+
+        localStorage.removeItem("authToken");
+        localStorage.removeItem("authUser");
+
+        showAuthPage();
     }
 }
 
 // =====================================================
-// DARK / LIGHT THEME
+// EVENT LISTENERS
 // =====================================================
 
-function toggleTheme
+function initializeEventListeners() {
+
+    document.getElementById("loginForm")
+        ?.addEventListener("submit", loginUser);
+
+    document.getElementById("signupForm")
+        ?.addEventListener("submit", signupUser);
+
+    document.getElementById("sendBtn")
+        ?.addEventListener("click", sendMessage);
+
+    document.getElementById("userInput")
+        ?.addEventListener("keydown", event => {
+
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        });
+
+    document.getElementById("imageInput")
+        ?.addEventListener("change", previewImage);
+
+    document.getElementById("languageSelect")
+        ?.addEventListener("change", saveLanguage);
+
+    document.getElementById("settingsLanguage")
+        ?.addEventListener("change", changeSettingsLanguage);
+}
+
+// =====================================================
+// INITIALIZE APPLICATION
+// =====================================================
+
+function initializeApp() {
+
+    initializeEventListeners();
+
+    restoreSession();
+}
+
+document.addEventListener("DOMContentLoaded", initializeApp);
+
+// =====================================================
+// END OF AI SMART ASSISTANT SCRIPT
+// =====================================================
