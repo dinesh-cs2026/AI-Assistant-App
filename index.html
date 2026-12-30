@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chatbot - Smart Assistant</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- AUTHENTICATION PAGE -->
+<section id="authPage" class="auth-page">
+
+    <div class="auth-card">
+
+        <div class="auth-logo">🤖</div>
+
+        <h1>AI Smart Assistant</h1>
+        <p>Your personal AI learning companion</p>
+
+        <div class="auth-tabs">
+            <button type="button" id="loginTab" onclick="showAuthForm('login')">
+                Login
+            </button>
+            <button type="button" id="signupTab" onclick="showAuthForm('signup')">
+                Sign Up
+            </button>
+        </div>
+
+        <!-- LOGIN -->
+        <form id="loginForm" onsubmit="loginUser(event)">
+
+            <h2>Welcome Back!</h2>
+
+            <input
+                type="email"
+                id="loginEmail"
+                placeholder="Email Address"
+                required
+            >
+
+            <input
+                type="password"
+                id="loginPassword"
+                placeholder="Password"
+                required
+            >
+
+            <button type="submit" id="loginBtn">
+                Login
+            </button>
+
+            <p id="loginMessage"></p>
+
+        </form>
+
+        <!-- SIGNUP -->
+        <form id="signupForm" hidden onsubmit="signupUser(event)">
+
+            <h2>Create Account</h2>
+
+            <input
+                type="text"
+                id="signupName"
+                placeholder="Full Name"
+                required
+            >
+
+            <input
+                type="email"
+                id="signupEmail"
+                placeholder="Email Address"
+                required
+            >
+
+            <input
+                type="password"
+                id="signupPassword"
+                placeholder="Create Password (minimum 6 characters)"
+                minlength="6"
+                required
+            >
+
+            <button type="submit" id="signupBtn">
+                Create Account
+            </button>
+
+            <p id="signupMessage"></p>
+
+        </form>
+
+    </div>
+
+</section>
+
+
+<!-- LEARNING SETUP -->
+<section id="learningPage" hidden>
+
+    <div class="learning-card">
+
+        <h1>Welcome to AI Learning! 🎓</h1>
+        <p>Select your learning category</p>
+
+        <select id="learningCategory">
+            <option value="">Select Category</option>
+            <option value="School">School</option>
+            <option value="College">College</option>
+            <option value="Competitive Exams">Competitive Exams</option>
+            <option value="General Learning">General Learning</option>
+        </select>
+
+        <select id="learningSubject">
+            <option value="">Select Subject</option>
+            <option value="Mathematics">Mathematics</option>
+            <option value="Science">Science</option>
+            <option value="English">English</option>
+            <option value="Computer Science">Computer Science</option>
+            <option value="History">History</option>
+            <option value="General Knowledge">General Knowledge</option>
+            <option value="Other">Other</option>
+        </select>
+
+        <button onclick="saveLearningSelection()">
+            Continue to AI Chatbot →
+        </button>
+
+        <p id="learningMessage"></p>
+
+    </div>
+
+</section>
+
+
+<!-- MAIN APPLICATION -->
+<div class="app" id="mainApp" hidden>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="brand-logo">
+            <div class="logo-icon">
+                <img src="images/ai_robot_logo.jpeg" alt="AI Robot Logo">
+            </div>
+
+            <div class="logo-text">
+                <h2>AI Chatbot</h2>
+                <span>Smart Learning Assistant</span>
+            </div>
+        </div>
+
+        <button onclick="clearChat()">＋ New Chat</button>
+
+        <h3>Recent Chats</h3>
+        <div id="chatHistory"></div>
+
+        <hr>
+
+        <button onclick="showSettings('profile')">
+            👤 My Profile
+        </button>
+
+        <button onclick="showSettings('settings')">
+            ⚙️ Settings
+        </button>
+
+        <button onclick="showSettings('about')">
+            ℹ️ About Project
+        </button>
+
+        <button onclick="toggleTheme()" id="themeBtn">
+            🌙 Dark Mode
+        </button>
+
+        <button onclick="logoutUser()">
+            🚪 Logout
+        </button>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main">
+
+        <header>
+            <h2>AI Smart Assistant</h2>
+
+            <button onclick="exportChatAsPDF()" class="pdf-btn">
+                📄 Export PDF
+            </button>
+        </header>
+
+
+        <!-- WELCOME -->
+        <section id="welcome">
+
+            <h1>Welcome to AI Chatbot 👋</h1>
+
+            <p>
+                Ask anything. Your AI assistant is ready!
+            </p>
+
+            <div class="samples">
+
+                <button onclick="askQuestion('What is Artificial Intelligence?')">
+                    What is AI?
+                </button>
+
+                <button onclick="askQuestion('Explain HTML')">
+                    Explain HTML
+                </button>
+
+                <button onclick="askQuestion('What is JavaScript?')">
+                    What is JavaScript?
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- CHAT MESSAGES -->
+        <section id="chatBox">
+            <div id="chatMessages"></div>
+        </section>
+
+
+        <!-- IMAGE PREVIEW -->
+        <div id="imagePreviewBox" hidden>
+
+            <img id="imagePreview" alt="Selected image preview">
+
+            <button type="button" onclick="removeImage()">
+                ❌ Remove Image
+            </button>
+
+        </div>
+
+
+        <!-- INPUT AREA -->
+        <div class="input-area">
+
+            <select id="languageSelect" onchange="saveLanguage()">
+                <option value="English">English</option>
+                <option value="Tamil">Tamil</option>
+            </select>
+
+            <input
+                type="file"
+                id="imageInput"
+                accept="image/png,image/jpeg,image/webp"
+                onchange="previewImage(event)"
+                hidden
+            >
+
+            <label for="imageInput" class="upload-btn" title="Upload Image">
+                📷
+            </label>
+
+            <input
+                type="text"
+                id="userInput"
+                placeholder="Type your message..."
+                onkeydown="if(event.key==='Enter') sendMessage()"
+            >
+
+            <button onclick="startVoiceInput()" title="Voice Input">
+                🎤
+            </button>
+
+            <button onclick="sendMessage()" id="sendBtn">
+                Send
+            </button>
+
+        </div>
+
+        <footer>
+            Powered by AI Smart Assistant ❤️
+        </footer>
+
+
+        <!-- SETTINGS -->
+        <section id="settingsPanel" hidden>
+
+            <div id="profilePage" hidden>
+
+                <h2>👤 My Profile</h2>
+
+                <input
+                    type="text"
+                    id="profileName"
+                    placeholder="Enter your name"
+                >
+
+                <button onclick="saveProfile()">
+                    Save Profile
+                </button>
+
+                <p id="profileMessage"></p>
+
+                <button onclick="backToChat()">
+                    ⬅ Back to Chat
+                </button>
+
+            </div>
+
+
+            <div id="settingsPage" hidden>
+
+                <h2>⚙️ Settings</h2>
+
+                <label>Choose Language</label>
+
+                <select
+                    id="settingsLanguage"
+                    onchange="changeSettingsLanguage()">
+
+                    <option value="English">English</option>
+                    <option value="Tamil">Tamil</option>
+
+                </select>
+
+                <button onclick="toggleTheme()">
+                    Change Theme
+                </button>
+
+                <button onclick="backToChat()">
+                    ⬅ Back to Chat
+                </button>
+
+            </div>
+
+
+            <div id="aboutPage" hidden>
+
+                <h2>ℹ️ About Project</h2>
+
+                <p><b>Project:</b> Artificial Intelligence Chatbot</p>
+                <p><b>Frontend:</b> HTML, CSS, JavaScript</p>
+                <p><b>Backend:</b> Node.js</p>
+                <p><b>AI Model:</b> Google Gemini</p>
+
+                <p>
+                    This chatbot answers questions and analyses
+                    uploaded images using Artificial Intelligence.
+                </p>
+
+                <button onclick="backToChat()">
+                    ⬅ Back to Chat
+                </button>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</div>
+
+<script src="script.js"></script>
+
+</body>
+</html>
